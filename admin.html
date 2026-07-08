@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Super Admin — Harbinger Sales Tools</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<style>
+  :root { --hg-navy: #0b1f3a; --hg-red: #c8102e; --hg-gray: #f4f5f7; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: -apple-system, Segoe UI, Roboto, Arial, sans-serif; background: var(--hg-gray); color:#1a1a1a; }
+  header { background: var(--hg-navy); color:#fff; padding: 20px 32px; display:flex; justify-content:space-between; align-items:center; }
+  header a { color:#fff; font-size: 13px; }
+  main { max-width: 1100px; margin: 0 auto; padding: 32px; }
+  h2 { color: var(--hg-navy); }
+  table { width:100%; border-collapse: collapse; background:#fff; border-radius:8px; overflow:hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.06); margin-bottom: 40px; }
+  th, td { text-align:left; padding: 10px 14px; font-size: 13px; border-bottom: 1px solid #eee; }
+  th { background: #eef0f4; }
+  .status-active { color: #1a7f37; font-weight:600; }
+  .status-blocked { color: var(--hg-red); font-weight:600; }
+  button { cursor:pointer; border:none; padding:6px 10px; border-radius:6px; font-size:12px; margin-right:4px; }
+  .btn-block { background: #fde2e2; color: var(--hg-red); }
+  .btn-grant { background: #dcf5e3; color: #1a7f37; }
+  .btn-role { background: #e6ecf5; color: var(--hg-navy); }
+  #denied, #loading { max-width: 420px; margin: 15vh auto; text-align:center; }
+</style>
+</head>
+<body>
+
+<header>
+  <strong>Harbinger Motors — Super Admin</strong>
+  <a href="/index.html">&larr; Back to Tools</a>
+</header>
+
+<div id="loading">Loading…</div>
+<div id="denied" style="display:none;">
+  <h2>Access denied</h2>
+  <p>This page is restricted to Super Admins.</p>
+</div>
+
+<main id="content" style="display:none;">
+  <h2>Users</h2>
+  <table id="users-table">
+    <thead>
+      <tr><th>Email</th><th>Name</th><th>Role</th><th>Status</th><th>Logins</th><th>Last Login</th><th>Actions</th></tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+
+  <h2>Recent Login Activity</h2>
+  <table id="events-table">
+    <thead>
+      <tr><th>Email</th><th>Result</th><th>IP</th><th>User Agent</th><th>Time</th></tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+</main>
+
+<script>
+async function init() {
+  const me = await fetch('/api/auth/me');
+  if (!me.ok) { window.location.href = '/index.html'; return; }
+  const session = await me.json();
+  if (session.role !== 'super_admin') {
+    document.getElementById('loading').style.display = 'none';
+    document.getElementById('denied').style.display = 'block';
+    return;
+  }
+  document.getElementById('loading').style.display = 'none';
+  document.getElementById('content').style.display = 'block';
+  await loadUsers();
+  await loadEvents();
+}
+
+function escapeHtml(str) {
+  return String(str ?? '').replace(/[&<>"']/g, c => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  }[c]));
+}
+
+async function loadUsers() {
+  const res = await fetch('/api/admin/users');
+  const data = await res.json();
+  const tbody = document.querySelector('#users-table tbody');
+  tbody.innerHTML = (data.users || []).map(u => `
+    <tr>
+      <td>${escapeHtml(u.email)}</td>
+      <td>${escapeHtml(u.name)}</td>
+      <td>${escapeHtml(u.role)}</td>
+      <td class="status-${u.status}">${escapeHtml(u.status)}</td>
+      <td>${u.login_count || 0}</td>
+      <td>${u.last_login_at ? new Date(u.last_login_at).toLocaleString() : 'Never'}</td>
+      <td>
+        ${u.status === 'active'
+          ? `<button class="btn-block" onclick="setStatus('${u.email}','blocked')">Block</button>`
+          : `<button class="btn-grant" onclick="setStatus('${u.email}','active')">Grant</button>`}
+        ${u.role === 'user'
+          ? `<button class="btn-role" onclick="setRole('${u.email}','super_admin')">Make Admin</button>`
+          : `<button class="btn-role" onclick="setRole('${u.email}','user')">Remove Admin</button>`}
+      </td>
+    </tr>
+  `).join('');
+}
+
+async function loadEvents() {
+  const res = await fetch('/api/admin/login-events');
+  const data = await res.json();
+  const tbody = document.querySelector('#events-table tbody');
+  tbody.innerHTML = (data.events || []).map(e => `
+    <tr>
+      <td>${escapeHtml(e.email)}</td>
+      <td>${escapeHtml(e.result)}</td>
+      <td>${escapeHtml(e.ip_address)}</td>
+      <td>${escapeHtml(e.user_agent)}</td>
+      <td>${new Date(e.created_at).toLocaleString()}</td>
+    </tr>
+  `).join('');
+}
+
+async function setStatus(email, status) {
+  await fetch('/api/admin/set-status', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, status }),
+  });
+  loadUsers();
+}
+
+async function setRole(email, role) {
+  await fetch('/api/admin/set-status', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, role }),
+  });
+  loadUsers();
+}
+
+init();
+</script>
+
+</body>
+</html>

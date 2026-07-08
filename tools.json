@@ -1,0 +1,14 @@
+[
+  {
+    "name": "Example Tool 1",
+    "description": "Replace this with a short description of what this tool does.",
+    "url": "/tools/tool1.html",
+    "newTab": false
+  },
+  {
+    "name": "Example Tool 2",
+    "description": "Replace this with a short description of what this tool does.",
+    "url": "/tools/tool2.html",
+    "newTab": false
+  }
+]

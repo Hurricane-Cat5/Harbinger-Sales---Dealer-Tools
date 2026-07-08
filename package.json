@@ -1,0 +1,15 @@
+{
+  "name": "harbinger-sales-landing",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Login-gated landing page aggregating Harbinger Motors sales team HTML tools, with Google OAuth (domain-restricted), login audit logging, and a Super Admin panel.",
+  "scripts": {
+    "dev": "vercel dev"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.45.0",
+    "google-auth-library": "^9.14.0",
+    "jsonwebtoken": "^9.0.2",
+    "cookie": "^0.6.0"
+  }
+}

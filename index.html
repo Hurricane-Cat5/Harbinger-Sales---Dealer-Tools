@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Harbinger Motors — Sales Team Tools</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<style>
+  :root { --hg-navy: #0b1f3a; --hg-red: #c8102e; --hg-gray: #f4f5f7; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, Segoe UI, Roboto, Arial, sans-serif; background: var(--hg-gray); color: #1a1a1a; }
+  header { background: var(--hg-navy); color: #fff; padding: 20px 32px; display: flex; align-items: center; justify-content: space-between; }
+  header h1 { font-size: 20px; margin: 0; }
+  #user-box { display: flex; align-items: center; gap: 14px; font-size: 14px; }
+  #user-box button { background: transparent; border: 1px solid rgba(255,255,255,0.5); color: #fff; padding: 6px 12px; border-radius: 6px; cursor: pointer; }
+  #login-screen { max-width: 420px; margin: 12vh auto; background: #fff; padding: 40px; border-radius: 12px; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,0.08); }
+  #login-screen h2 { margin-top: 0; }
+  #login-screen p { color: #555; font-size: 14px; }
+  #error-msg { color: var(--hg-red); font-size: 14px; margin-top: 12px; min-height: 18px; }
+  #tools-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 20px; padding: 32px; max-width: 1100px; margin: 0 auto; }
+  .tool-card { background: #fff; border-radius: 10px; padding: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); text-decoration: none; color: inherit; display: block; transition: transform 0.15s, box-shadow 0.15s; }
+  .tool-card:hover { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(0,0,0,0.1); }
+  .tool-card h3 { margin: 0 0 8px; font-size: 16px; color: var(--hg-navy); }
+  .tool-card p { margin: 0; font-size: 13px; color: #666; }
+  .hidden { display: none !important; }
+  a#admin-link { color: #fff; font-size: 13px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Harbinger Motors — Sales Team Tools</h1>
+  <div id="user-box" class="hidden">
+    <a id="admin-link" href="/admin.html" class="hidden">Super Admin</a>
+    <span id="user-email"></span>
+    <button id="logout-btn">Sign out</button>
+  </div>
+</header>
+
+<div id="login-screen">
+  <h2>Sign in to continue</h2>
+  <p>Access is limited to @harbingermotors.com Google accounts.</p>
+  <div id="g_id_onload"
+       data-client_id="666527540263-k62rmafe3vli4j8d8ne957t605qq6p9a.apps.googleusercontent.com"
+       data-callback="handleCredentialResponse"
+       data-auto_prompt="false">
+  </div>
+  <div class="g_id_signin"
+       data-type="standard"
+       data-size="large"
+       data-theme="outline"
+       data-text="sign_in_with"
+       data-shape="rectangular"
+       style="display:flex;justify-content:center;">
+  </div>
+  <div id="error-msg"></div>
+</div>
+
+<main id="tools-grid" class="hidden"></main>
+
+<script>
+async function handleCredentialResponse(response) {
+  const errorBox = document.getElementById('error-msg');
+  errorBox.textContent = '';
+  try {
+    const res = await fetch('/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ credential: response.credential }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      errorBox.textContent = data.error || 'Sign-in failed.';
+      return;
+    }
+    showApp(data);
+  } catch (err) {
+    errorBox.textContent = 'Something went wrong. Please try again.';
+  }
+}
+
+function showApp(session) {
+  document.getElementById('login-screen').classList.add('hidden');
+  document.getElementById('user-box').classList.remove('hidden');
+  document.getElementById('user-email').textContent = session.email;
+  document.getElementById('tools-grid').classList.remove('hidden');
+  if (session.role === 'super_admin') {
+    document.getElementById('admin-link').classList.remove('hidden');
+  }
+  loadTools();
+}
+
+async function loadTools() {
+  const grid = document.getElementById('tools-grid');
+  try {
+    const res = await fetch('/tools.json');
+    const tools = await res.json();
+    grid.innerHTML = tools.map(t => `
+      <a class="tool-card" href="${t.url}" target="${t.newTab ? '_blank' : '_self'}">
+        <h3>${t.name}</h3>
+        <p>${t.description || ''}</p>
+      </a>
+    `).join('');
+  } catch (err) {
+    grid.innerHTML = '<p>Unable to load tools list.</p>';
+  }
+}
+
+async function checkExistingSession() {
+  try {
+    const res = await fetch('/api/auth/me');
+    if (res.ok) {
+      const session = await res.json();
+      showApp(session);
+    }
+  } catch (err) { /* not signed in yet */ }
+}
+
+document.getElementById('logout-btn').addEventListener('click', async () => {
+  await fetch('/api/auth/logout', { method: 'POST' });
+  window.location.reload();
+});
+
+checkExistingSession();
+</s
